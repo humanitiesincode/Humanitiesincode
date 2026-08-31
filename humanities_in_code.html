@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Literary Odyssey — UGC NET Quiz UI</title>
+<style>
+:root{
+  --bg:#f7f8fc; --card:#fff; --text:#182033; --muted:#7a8294;
+  --line:#e7e9f1; --purple:#5b24e6; --purple2:#6f3df2;
+  --gold:#e4aa22; --green:#15966b; --red:#d95365; --soft:#f0edff;
+  --shadow:0 10px 30px rgba(33,30,68,.07);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--text)}
+button{font:inherit}
+.app{min-height:100vh}
+.topbar{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 32px;gap:28px;position:sticky;top:0;z-index:20}
+.logo{font-weight:800;line-height:1.05;font-size:16px;white-space:nowrap}
+.logo span{display:block;font-weight:500;font-size:11px;letter-spacing:.2px}
+.nav{display:flex;gap:28px;color:#667086;font-size:14px}
+.nav a{cursor:pointer}.nav a.active{color:var(--text);font-weight:700}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:18px;color:#697286;font-size:13px}
+.avatar{width:34px;height:34px;border-radius:50%;background:#e9f0ff;color:#3564d8;display:grid;place-items:center;font-weight:800}
+.shell{max-width:1180px;margin:auto;padding:30px 28px 70px}
+.crumb{font-size:12px;color:#8a91a1;margin:0 0 8px}
+.page-title{font-size:22px;font-weight:750;margin:0 0 24px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.course-list{padding:14px}
+.course-item{display:flex;align-items:center;padding:17px 16px;border-bottom:1px solid #f0f1f5;gap:14px}
+.course-item:last-child{border-bottom:0}
+.status-dot{width:12px;height:12px;border:1px solid #d8dbe4;border-radius:4px;flex:none}
+.course-name{font-size:14px;font-weight:650}.course-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{margin-left:auto;font-size:11px;color:var(--muted)}
+.locked{opacity:.65}
+.access{padding:22px;background:#fff8e5;border:1px solid #f0dfaa;border-radius:14px;margin-bottom:20px;text-align:center}
+.access h3{margin:0 0 5px;font-size:16px}.access p{margin:0 0 14px;color:#8b7a4e;font-size:12px}
+.gold-btn{border:0;background:var(--gold);color:#fff;padding:12px 22px;border-radius:8px;font-weight:750;cursor:pointer}
+.quiz-intro{padding:34px}
+.intro-label{font-size:12px;color:#7f8797;margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 24px}
+.stat{background:#fafbfe;border:1px solid #edf0f5;border-radius:10px;padding:22px}.stat strong{display:block;font-size:21px}.stat span{font-size:12px;color:var(--muted)}
+.practice{padding:16px 18px;border-radius:10px;background:#faf9ff;border:1px solid #ebe6ff;margin-bottom:18px}
+.practice strong{font-size:16px}.practice p{font-size:12px;color:#7a8192;margin:6px 0 0}
+.primary{width:100%;border:0;background:linear-gradient(90deg,var(--purple),var(--purple2));color:#fff;border-radius:9px;padding:14px;font-weight:750;cursor:pointer}
+.sidebar{padding:20px}.sidebar h4{margin:0 0 14px;font-size:14px}.side-row{padding:13px 0;border-bottom:1px solid #eff0f4;font-size:12px;color:#667086}.side-row:last-child{border:0}
+.quiz-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.question-count{font-size:13px;color:#70798b}.timer{font-size:13px;font-weight:700;background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:8px}
+.quiz-card{padding:28px}.qtext{font-size:18px;line-height:1.5;font-weight:700;margin:8px 0 22px}
+.options{display:grid;gap:11px}.option{border:1px solid #e2e5ed;background:#fff;border-radius:10px;padding:15px 16px;text-align:left;cursor:pointer;transition:.15s;display:flex;gap:12px;align-items:flex-start}
+.option:hover:not(.disabled){border-color:#a999ed;background:#faf9ff}.letter{font-weight:800;width:24px;flex:none}.option.correct{border-color:#77c9ad;background:#edf9f4}.option.incorrect{border-color:#e39aa5;background:#fff1f3}.option.disabled{cursor:default}
+.feedback{margin-top:18px;padding:17px;border-radius:10px}.feedback.correct{background:#edf9f4;border:1px solid #b9e7d5}.feedback.incorrect{background:#fff1f3;border:1px solid #f0c0c7}
+.feedback strong{display:block;margin-bottom:6px}.feedback p{margin:0;font-size:13px;line-height:1.55;color:#5f6879}
+.quiz-footer{display:flex;justify-content:space-between;align-items:center;margin-top:22px}.next{border:0;background:var(--purple);color:#fff;border-radius:8px;padding:11px 24px;font-weight:700;cursor:pointer}.next:disabled{opacity:.4;cursor:not-allowed}
+.navgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.qnum{border:1px solid #e0e3eb;background:#fff;border-radius:6px;padding:8px 0;font-size:11px;cursor:pointer}.qnum.current{background:var(--purple);color:#fff;border-color:var(--purple)}.qnum.correct{background:#e8f7f1;border-color:#a6dfcb;color:#167a5b}.qnum.wrong{background:#ffebee;border-color:#e8a9b1;color:#b13d4c}
+.result{padding:32px}.result-tabs{display:flex;gap:25px;border-bottom:1px solid var(--line);margin-bottom:22px}.result-tabs span{padding:10px 2px;font-size:12px;color:#7d8595}.result-tabs .active{color:var(--purple);font-weight:750;border-bottom:2px solid var(--purple)}
+.result-title{font-size:20px;font-weight:800;margin-bottom:22px}.result-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.result-stat{border:1px solid var(--line);border-radius:10px;padding:17px;background:#fff}.result-stat b{display:block;font-size:18px}.result-stat small{color:var(--muted)}
+.progress{height:10px;background:#eef0f5;border-radius:99px;overflow:hidden;margin:12px 0}.progress span{height:100%;display:block;background:var(--purple);width:4%}
+.summary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:18px}.summary div{padding:18px;border:1px solid var(--line);border-radius:10px}.summary b{font-size:18px}.summary span{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.hidden{display:none!important}
+@media(max-width:850px){.topbar{padding:0 16px}.nav{display:none}.layout{grid-template-columns:1fr}.sidebar{display:none}.shell{padding:20px 14px}.result-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="topbar">
+  <div class="logo">⚓ The Literary<span>Odyssey</span></div>
+  <nav class="nav"><a class="active">Dashboard</a><a>Courses</a><a>Flashcards</a><a>Learning⌄</a><a>Assessments⌄</a><a>Settings⌄</a></nav>
+  <div class="top-right"><span>☎ +91-9211642413</span><div class="avatar">MS</div><span>Md Sidratul Muntaha⌄</span></div>
+</header>
+
+<main class="shell">
+  <section id="dashboard">
+    <div class="crumb">Ultimate Revision Course · UGC NET English Literature</div>
+    <h1 class="page-title">Your Courses</h1>
+    <div class="layout">
+      <div>
+        <div class="access">
+          <h3>Unlock Full Access →</h3><p>Unlock 477+ locked lessons & tests</p>
+          <button class="gold-btn">Unlock Full Access · ₹499 →</button>
+        </div>
+        <div class="card course-list">
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Renaissance: Upto Shakespeare</div><div class="course-meta">Practice quiz</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Renaissance: Shakespeare</div><div class="course-meta">Practice quiz</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Metaphysical and Cavalier Poetry</div><div class="course-meta">✓ Completed</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Jacobean Drama</div><div class="course-meta">✓ Completed</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Milton</div><div class="course-meta">✓ Completed</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">Restoration Drama</div><div class="course-meta">Practice quiz</div></div><span class="badge">Free</span></div>
+          <div class="course-item"><div class="status-dot"></div><div><div class="course-name">John Dryden</div><div class="course-meta">Practice quiz</div></div><span class="badge">Free</span></div>
+        </div>
+      </div>
+      <aside class="card sidebar">
+        <h4>Course Content</h4>
+        <div class="side-row">Recorded Lectures · Module 1</div><div class="side-row">Recorded Lectures · Module 2</div>
+        <div class="side-row">Recorded Lectures · Module 3</div><div class="side-row">Paper 1 Quizzes and PYQs</div>
+        <div class="side-row">Recorded Lectures · Module 4</div><div class="side-row">Recorded Lectures · Module 5</div>
+      </aside>
+    </div>
+    <div style="margin-top:20px"><button class="primary" style="max-width:260px" onclick="showIntro()">Open Renaissance Quiz</button></div>
+  </section>
+
+  <section id="intro" class="hidden">
+    <div class="crumb">Ultimate Revision Course · UGC NET English Literature / Renaissance: Upto Shakespeare</div>
+    <h1 class="page-title">Renaissance: Upto Shakespeare</h1>
+    <div class="layout">
+      <div class="card quiz-intro">
+        <div class="intro-label">Practice</div>
+        <div class="stats">
+          <div class="stat"><strong>25</strong><span>Questions</span></div>
+          <div class="stat"><strong>30 minutes</strong><span>Time Limit</span></div>
+          <div class="stat"><strong>50%</strong><span>Passing Score</span></div>
+        </div>
+        <div class="practice"><strong>💡 Practice Mode</strong><p>You will see if your answer is correct immediately after answering each question.</p></div>
+        <button class="primary" onclick="startQuiz()">Start Quiz</button>
+      </div>
+      <aside class="card sidebar"><h4>Course Content</h4><div class="side-row">Recorded Lectures · Module 1</div><div class="side-row">Recorded Lectures · Module 2</div><div class="side-row">Paper 1 Quizzes and PYQs</div></aside>
+    </div>
+  </section>
+
+  <section id="quiz" class="hidden">
+    <div class="quiz-header"><div class="question-count" id="qcount">Question 1 of 25</div><div class="timer" id="timer">30:00</div></div>
+    <div class="layout">
+      <div class="card quiz-card">
+        <div class="qtext" id="qtext"></div><div class="options" id="options"></div>
+        <div id="feedback" class="hidden"></div>
+        <div class="quiz-footer"><button class="next" id="nextBtn" onclick="nextQuestion()" disabled>Next ›</button></div>
+      </div>
+      <aside class="card sidebar"><h4>Questions</h4><div class="question-count" id="answered">0 of 25 answered</div><div style="height:12px"></div><div class="navgrid" id="navgrid"></div><div style="margin-top:18px;font-size:11px;color:#81899a">🟩 Correct &nbsp; 🟥 Incorrect</div></aside>
+    </div>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="card result">
+      <div class="result-tabs"><span class="active">Overview</span><span>Section Analysis</span><span>Questions</span></div>
+      <div class="result-title">Quiz Result</div>
+      <div class="result-grid">
+        <div class="result-stat"><b id="score">0/25</b><small>Score</small></div>
+        <div class="result-stat"><b id="accuracy">0.0%</b><small>Accuracy</small></div>
+        <div class="result-stat"><b id="completion">100%</b><small>Completion</small></div>
+        <div class="result-stat"><b id="timeTaken">00:00</b><small>Time Taken</small></div>
+      </div>
+      <div style="margin-top:24px;font-size:12px;color:#747d8e">Quiz Progress</div>
+      <div class="progress"><span id="resultProgress"></span></div>
+      <div class="summary">
+        <div><b id="correctN">0</b><span>Correct</span></div><div><b id="wrongN">0</b><span>Incorrect</span></div><div><b id="unattemptedN">0</b><span>Unattempted</span></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:24px"><button class="primary" onclick="restart()">Retake Quiz</button><button class="gold-btn" onclick="showDashboard()">Back to Course</button></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+const questions = [
+ {q:"Arrange the following works in chronological order of their publication or composition:", opts:["A. Tottel's Miscellany","B. The Faerie Queene","C. The Shepheardes Calender","D. Astrophel and Stella"], a:1, order:true, answerText:"A, C, D, B", exp:"Tottel's Miscellany was published in 1557 (A), The Shepheardes Calender in 1579 (C), Astrophel and Stella was composed around 1581–82 (D), and The Faerie Queene was published in 1590–96 (B)."},
+ {q:"Who is generally regarded as the first English poet to use the Spenserian stanza?",opts:["Edmund Spenser","Philip Sidney","Thomas Wyatt","George Gascoigne"],a:0,exp:"Edmund Spenser developed and famously used the nine-line Spenserian stanza in The Faerie Queene."},
+ {q:"Which work is associated with Sir Thomas More?",opts:["Utopia","Arcadia","The Defence of Poesy","The Shepheardes Calender"],a:0,exp:"Utopia, written by Sir Thomas More, was first published in Latin in 1516."},
+ {q:"Who wrote Astrophel and Stella?",opts:["Edmund Spenser","Sir Philip Sidney","Christopher Marlowe","Thomas Nashe"],a:1,exp:"Sir Philip Sidney's Astrophel and Stella is one of the major Elizabethan sonnet sequences."},
+ {q:"The Defence of Poesy is also known as:",opts:["An Apology for Poetry","The Arte of English Poesie","The School of Abuse","The Arte of Rhetorique"],a:0,exp:"Sidney's The Defence of Poesy is also known as An Apology for Poetry."},
+ {q:"Which of the following is a morality play?",opts:["Everyman","Volpone","Doctor Faustus","Gorboduc"],a:0,exp:"Everyman is the best-known English morality play, dramatizing the Christian journey toward death and judgment."},
+ {q:"Gorboduc was written by:",opts:["Kyd and Marlowe","Sackville and Norton","Lyly and Peele","Greene and Lodge"],a:1,exp:"Gorboduc was written by Thomas Sackville and Thomas Norton and performed in 1561."},
+ {q:"Who wrote Tamburlaine the Great?",opts:["Christopher Marlowe","Thomas Kyd","Ben Jonson","John Lyly"],a:0,exp:"Christopher Marlowe's Tamburlaine the Great helped establish the power of blank verse on the Elizabethan stage."},
+ {q:"The term 'University Wits' refers primarily to:",opts:["Oxford and Cambridge-educated dramatists","Court poets","Metaphysical poets","Restoration playwrights"],a:0,exp:"The University Wits were a group of late-sixteenth-century writers, many educated at Oxford or Cambridge."},
+ {q:"Which is NOT a play by Christopher Marlowe?",opts:["Doctor Faustus","Edward II","The Jew of Malta","The Spanish Tragedy"],a:3,exp:"The Spanish Tragedy was written by Thomas Kyd."},
+ {q:"The Spanish Tragedy is especially associated with the development of:",opts:["Comedy of manners","Revenge tragedy","Pastoral drama","Domestic tragedy"],a:1,exp:"Thomas Kyd's The Spanish Tragedy is a foundational English revenge tragedy."},
+ {q:"Who wrote The Spanish Tragedy?",opts:["Thomas Kyd","Thomas Middleton","John Webster","George Peele"],a:0,exp:"The Spanish Tragedy is attributed to Thomas Kyd."},
+ {q:"Which poet wrote 'The Shepheardes Calender'?",opts:["Spenser","Sidney","Wyatt","Surrey"],a:0,exp:"Spenser's The Shepheardes Calender appeared in 1579."},
+ {q:"The Faerie Queene is dedicated to:",opts:["Queen Elizabeth I","Mary Tudor","James I","Anne Boleyn"],a:0,exp:"Spenser dedicated The Faerie Queene to Queen Elizabeth I."},
+ {q:"How many books of The Faerie Queene were completed in the 1590 edition?",opts:["Four","Five","Six","Seven"],a:2,exp:"The 1590 edition contained Books I–III; Books IV–VI followed in 1596. Book VII was incomplete."},
+ {q:"Who wrote Euphues?",opts:["John Lyly","Robert Greene","Thomas Nashe","Thomas Lodge"],a:0,exp:"John Lyly's Euphues (1578) gave its name to the elaborate prose style called euphuism."},
+ {q:"'Marlowe's mighty line' is a phrase associated with:",opts:["Alexander Pope","Ben Jonson","George Chapman","Thomas Nashe"],a:1,exp:"Ben Jonson famously referred to Marlowe's powerful blank verse as his 'mighty line'."},
+ {q:"Which is Shakespeare's earliest tragedy?",opts:["Hamlet","Titus Andronicus","Macbeth","King Lear"],a:1,exp:"Titus Andronicus is generally regarded as Shakespeare's earliest tragedy, though its authorship history is debated."},
+ {q:"Which Shakespeare play is set mainly in Verona?",opts:["Othello","Romeo and Juliet","The Tempest","King Lear"],a:1,exp:"Romeo and Juliet is principally set in Verona, with some scenes in Mantua."},
+ {q:"Who is the protagonist of The Jew of Malta?",opts:["Barabas","Faustus","Tamburlaine","Edward II"],a:0,exp:"Barabas, the wealthy Maltese Jew, is the central character of Marlowe's The Jew of Malta."},
+ {q:"Which work is by Thomas Nashe?",opts:["The Unfortunate Traveller","Arcadia","Rosalynde","Pandosto"],a:0,exp:"Thomas Nashe wrote The Unfortunate Traveller (1594), an early picaresque narrative."},
+ {q:"Rosalynde was written by:",opts:["Thomas Lodge","Robert Greene","John Lyly","Thomas Dekker"],a:0,exp:"Thomas Lodge's Rosalynde (1590) is a prose romance that influenced Shakespeare's As You Like It."},
+ {q:"Which play is often called the first English comedy?",opts:["Ralph Roister Doister","Gorboduc","The Spanish Tragedy","Everyman"],a:0,exp:"Nicholas Udall's Ralph Roister Doister is conventionally regarded as the first English comedy."},
+ {q:"The first English tragedy is conventionally identified as:",opts:["Gorboduc","Ralph Roister Doister","Doctor Faustus","The Spanish Tragedy"],a:0,exp:"Gorboduc (1561), by Sackville and Norton, is conventionally regarded as the first English tragedy."},
+ {q:"Which sonnet form did Shakespeare predominantly use?",opts:["Petrarchan only","English/Shakespearean sonnet","Spenserian only","Terza rima"],a:1,exp:"The Shakespearean sonnet typically consists of three quatrains followed by a couplet, rhyming ABAB CDCD EFEF GG."}
+];
+
+let current=0, answers=Array(questions.length).fill(null), startedAt=null, timerId=null, seconds=0;
+
+function hideAll(){["dashboard","intro","quiz","result"].forEach(id=>document.getElementById(id).classList.add("hidden"))}
+function showDashboard(){hideAll();document.getElementById("dashboard").classList.remove("hidden")}
+function showIntro(){hideAll();document.getElementById("intro").classList.remove("hidden")}
+function startQuiz(){current=0;answers.fill(null);seconds=0;startedAt=Date.now();hideAll();document.getElementById("quiz").classList.remove("hidden");buildNav();renderQuestion();clearInterval(timerId);timerId=setInterval(tick,1000)}
+function tick(){seconds++;let left=Math.max(0,1800-seconds);document.getElementById("timer").textContent=`${String(Math.floor(left/60)).padStart(2,"0")}:${String(left%60).padStart(2,"0")}`;if(left===0)finishQuiz()}
+function buildNav(){document.getElementById("navgrid").innerHTML=questions.map((_,i)=>`<button class="qnum" id="n${i}" onclick="jump(${i})">${i+1}</button>`).join("")}
+function renderQuestion(){
+ const x=questions[current]; document.getElementById("qcount").textContent=`Question ${current+1} of ${questions.length}`;
+ document.getElementById("qtext").textContent=x.q;
+ document.getElementById("options").innerHTML=x.opts.map((o,i)=>`<button class="option" id="o${i}" onclick="answer(${i})"><span class="letter">${String.fromCharCode(65+i)}</span><span>${o}</span></button>`).join("");
+ const fb=document.getElementById("feedback");fb.className="hidden";fb.innerHTML="";
+ const next=document.getElementById("nextBtn");next.disabled=answers[current]===null;next.textContent=current===questions.length-1?"Finish":"Next ›";
+ if(answers[current]!==null)paintAnswer(answers[current]);
+ updateNav();document.getElementById("answered").textContent=`${answers.filter(v=>v!==null).length} of ${questions.length} answered`;
+}
+function answer(i){if(answers[current]!==null)return;answers[current]=i;paintAnswer(i);updateNav();document.getElementById("nextBtn").disabled=false;document.getElementById("answered").textContent=`${answers.filter(v=>v!==null).length} of ${questions.length} answered`}
+function paintAnswer(i){
+ const x=questions[current]; document.querySelectorAll(".option").forEach((b,k)=>{b.classList.add("disabled");if(k===x.a)b.classList.add("correct");if(k===i&&i!==x.a)b.classList.add("incorrect")});
+ const fb=document.getElementById("feedback");fb.className=i===x.a?"feedback correct":"feedback incorrect";
+ fb.innerHTML=`<strong>${i===x.a?"Correct":"Incorrect"}</strong><p>${x.exp}</p>`;
+}
+function updateNav(){questions.forEach((x,i)=>{let n=document.getElementById("n"+i);if(!n)return;n.className="qnum";if(i===current)n.classList.add("current");if(answers[i]!==null)n.classList.add(answers[i]===x.a?"correct":"wrong")})}
+function nextQuestion(){if(answers[current]===null)return;if(current===questions.length-1)finishQuiz();else{current++;renderQuestion();}}
+function jump(i){current=i;renderQuestion()}
+function finishQuiz(){clearInterval(timerId);let correct=answers.reduce((n,a,i)=>n+(a===questions[i].a?1:0),0);let attempted=answers.filter(v=>v!==null).length;let wrong=attempted-correct;let accuracy=attempted?correct/attempted*100:0;
+ hideAll();document.getElementById("result").classList.remove("hidden");
+ document.getElementById("score").textContent=`${correct}/${questions.length}`;document.getElementById("accuracy").textContent=accuracy.toFixed(1)+"%";document.getElementById("completion").textContent=Math.round(attempted/questions.length*100)+"%";
+ document.getElementById("timeTaken").textContent=`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
+ document.getElementById("correctN").textContent=correct;document.getElementById("wrongN").textContent=wrong;document.getElementById("unattemptedN").textContent=questions.length-attempted;
+ document.getElementById("resultProgress").style.width=Math.round(attempted/questions.length*100)+"%";
+}
+function restart(){startQuiz()}
+</script>
+</body>
+</html>
