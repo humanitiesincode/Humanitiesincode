@@ -33,7 +33,7 @@ const main=$('#main'),detail=$('#detail'),tip=$('#tooltip')
 const pages={overview:['Overview','grid'],bank:['Question bank','book'],revision:['Revision priorities','target'],sources:['Sources & method','file']}
 const fields={y:'Year',r:'Literary period',a:'Author',w:'Work',f:'Theory',l:'Linguistics',u:'Syllabus unit'}
 const colors={Verbatim:'#48417d',Conceptual:'#85264a',New:'#e7b061',Baseline:'#c9cbd5'}
-let db,q,ps,tab='overview',filters={},page=1,chart='rate',group='u',focus='topics',sort='Latest first',compare=2024,scope='live',idLabel='',marked=false,onlySaved=false,historyQ=[],cmode='',myList=new Set()
+let db,q,ps,tab='overview',filters={},page=1,chart='rate',group='u',focus='topics',sort='Latest first',compare=2024,scope='live',idLabel='',marked=false,onlySaved=false,historyQ=[],cmode='',myList=new Set(),paperPractice=false,paperIndex=0
 const progress=$('#progress')
 let account=null, google=null, unavailable=false, records=new Map(), indexById, outgoing=[], sending=false, failed=false
 function signLink(out,label,cls=''){
@@ -210,6 +210,8 @@ const button=(act,label,cls='btn',extra='')=>'<button type="button" class="'+cls
 const empty=(title,msg='Try a different year or clear a filter.')=>'<div class="empty"><strong>'+title+'</strong><span>'+msg+'</span></div>'
 const unit=x=>numerals[x]+' · '+labels[x]
 function setTab(t){
+ if(tab==='bank'&&t==='bank'&&paperPractice)paperPractice=false
+ if(t!=='bank')paperPractice=false
  tab=pages[t]?t:'overview'
  if(tab!=='bank'){cmode='';scope='live';onlySaved=false;delete filters.search; delete filters.ids; delete filters.p;delete filters.type;delete filters.topics}
  page=1
@@ -261,7 +263,7 @@ function draw(){
  '<footer><span>HumanitiesInCode &nbsp; / &nbsp; UGC-NET English · Paper 2</span><a href="#sources">Data quality & calculations</a></footer>'
  syncStatus()
  if(tab==='overview')paintTrend(rows)
- if(tab==='bank')$('#search').oninput=e=>{const v=e.target.value;if(v)filters.search=v;else delete filters.search;page=1;const a=selected();$('#list').innerHTML=results(a);$('#export').disabled=!a.length}
+ if(tab==='bank'&&!paperPractice)$('#search').oninput=e=>{const v=e.target.value;if(v)filters.search=v;else delete filters.search;page=1;const a=selected();$('#list').innerHTML=results(a);$('#export').disabled=!a.length}
 }
 const legend=k=>'<span class="dot" style="background:'+colors[k]+'"></span>'+k
 function overview(rows){
@@ -319,9 +321,23 @@ function compareHtml(c){
  [[period+' only',base.length,'base'],['With older papers',base.length+extra.length,'combined']].map(([l,v,k])=>button(k,'<span>'+l+' <small>'+v+'/'+n+'</small></span><b>'+pct(v,n)+'</b><span class="track"><i style="width:'+100*base.length/n+'%"></i>'+(k==='combined'?'<i style="background:#d99c49;width:'+100*extra.length/n+'%"></i>':'')+'</span>','combo',v?'':'disabled')).join('')+
  '<p class="smallnote">Both sets use the same test questions. The gain measures topic coverage in percentage points, not marks.</p>'+button('extra','Review '+extra.length+' extra matches','btn primary full',extra.length?'':'disabled')
 }
+function paperSelect(){
+ const grouped=new Map()
+ for(const p of [...ps.values()].filter(p=>scope==='archive'?p.id==='2024a':p.id!=='2024a').sort((a,b)=>b.year-a.year||b.order-a.order)){
+  const count=q.reduce((n,x)=>n+(x.p===p.id),0)
+  if(!count)continue
+  if(!grouped.has(p.year))grouped.set(p.year,[])
+  grouped.get(p.year).push([p,count])
+ }
+ return '<label class="select paperselect"><select id="paper" aria-label="Choose a paper sitting"><option value="">All papers · '+fmt(rowsTotal())+' questions</option>'+[...grouped].map(([year,papers])=>'<optgroup label="'+year+'">'+papers.map(([p,n])=>'<option value="'+h(p.id)+'" '+(filters.p===p.id?'selected':'')+'>'+h(p.name)+' · '+n+' questions</option>').join('')+'</optgroup>').join('')+'</select>'+ic('down',15)+'</label>'
+}
+function rowsTotal(){return q.filter(x=>scope==='archive'?!x.live:x.live).length}
 function bank(rows){
- return (!account?'<p class="guestnote">'+ic('user',16)+'<span>Guest practice · '+(google?signLink(false,'Sign in with Google')+' to sync your practice.':'Use '+button('progress','My progress','textbtn')+' to save or restore a progress file.')+'</span></p>':'')+
- '<div class="toolbar"><div class="search">'+ic('search',20)+'<input type="search" aria-label="Search questions" id="search" placeholder="Search questions, options, authors or works…" value="'+h(filters.search||'')+'"></div>'+select('sort',[['Latest first','Latest first'],['Oldest first','Oldest first'],['Most links','Most links']],sort,'Sort questions')+button('saved',ic('save')+'Saved ('+myList.size+')','btn saved '+(onlySaved?'on':''),'aria-pressed="'+onlySaved+'"')+'</div>'+
+ const guest=!account?'<p class="guestnote">'+ic('user',16)+'<span>Guest practice · '+(google?signLink(false,'Sign in with Google')+' to sync your practice.':'Use '+button('progress','My progress','textbtn')+' to save or restore a progress file.')+'</span></p>':''
+ if(paperPractice)return guest+paperExam(rows)
+ return guest+
+ '<div class="toolbar"><div class="search">'+ic('search',20)+'<input type="search" aria-label="Search questions" id="search" placeholder="Search questions, options, authors or works…" value="'+h(filters.search||'')+'"></div>'+paperSelect()+select('sort',[['Latest first','Latest first'],['Oldest first','Oldest first'],['Most links','Most links']],sort,'Sort questions')+button('saved',ic('save')+'Saved ('+myList.size+')','btn saved '+(onlySaved?'on':''),'aria-pressed="'+onlySaved+'"')+'</div>'+
+ '<p class="paperhint">Choose a paper by year and sitting to practise it with a numbered question navigator.</p>'+
  '<div class="tabs">'+[['','All questions'],...types.map(t=>[t,t]),['Cancelled','Cancelled paper']].map(([v,t])=>button('type',t,(v===(scope==='archive'?'Cancelled':filters.type||''))?'active':'','data-key="'+v+'"')).join('')+'</div>'+
  (scope==='archive'?'<p class="alert">This 18 June 2024 sitting was cancelled. Q60 is incomplete. Its 99 readable items are excluded from all statistics.</p>':'')+'<div id="list">'+results(rows)+'</div>'
 }
@@ -329,10 +345,47 @@ function sortedRows(rows){return rows.slice().sort((a,b)=>sort==='Most links'?b.
 function results(rows){
  if(!rows.length)return empty('No questions found',onlySaved?'Save questions using the bookmark icon, or switch off Saved.':'Try another search or clear your filters.')
  const arr=sortedRows(rows)
- const size=15,limit=Math.ceil(arr.length/size)
+ const size=8,limit=Math.ceil(arr.length/size)
  page=Math.min(limit,page)
  const from=(page-1)*size
- return '<div class="resultmeta"><div class="startpractice">'+button('question',ic('book',17)+'Practise','btn primary','data-key="'+arr[from].i+'"')+'<b>'+fmt(rows.length)+(rows.length===1?' question':' questions')+'</b></div><span>Showing '+fmt(from+1)+'–'+fmt(Math.min(arr.length,from+size))+'</span></div><div class="banklist">'+arr.slice(from,from+size).map(x=>'<article class="qcard">'+button('question','<div class="qmeta"><b>'+h(x.name)+' · Q'+x.n+'</b>'+badge(x)+'<span>'+h(unit(x.u))+'</span></div><div class="qtext">'+h(x.t.split('(a)')[0])+'</div><div class="tags">'+'<span class="try">Choose an answer '+ic('next',14)+'</span>'+(x.links.length?'<strong>'+linkCount(x)+' earlier match'+(linkCount(x)===1?'':'es')+'</strong>':'')+'</div>','qbutton','data-key="'+x.i+'"')+saveBtn(x)+'</article>').join('')+'</div><div class="pagination">'+button('prev','Previous','btn',page<=1?'disabled':'')+'<span>Page '+page+' of '+limit+'</span>'+button('next','Next','btn',page>=limit?'disabled':'')+'</div>'
+ const paper=filters.p?ps.get(filters.p):null
+ return '<div class="resultmeta"><div class="startpractice">'+(paper?button('startpaper',ic('cap',17)+'Practise this paper','btn primary'):button('startpaper','Choose a sitting to practise','btn', 'disabled'))+'<b>'+fmt(rows.length)+(rows.length===1?' question':' questions')+'</b></div><span>'+(paper?h(paper.name)+' · ':'')+'Questions '+fmt(from+1)+'–'+fmt(Math.min(arr.length,from+size))+' of '+fmt(arr.length)+'</span></div><div class="banklist">'+arr.slice(from,from+size).map(x=>mcqCard(x)).join('')+'</div><div class="pagination">'+button('prev','Previous','btn',page<=1?'disabled':'')+'<span>Page '+page+' of '+limit+'</span>'+button('next','Next','btn',page>=limit?'disabled':'')+'</div>'
+}
+function passageMarkup(x){return x.context?'<details class="passage"><summary>Read the passage</summary><div>'+h(x.context)+'</div></details>':''}
+function formatStem(stem){return h(stem).replace(/ +(?=List I{1,2} ·|Choose the (?:most appropriate|correct) answer)/g,'<br><br>').replace(/  (?=(?:[A-E]|I{1,3}|IV)\. )/g,'<br>')}
+function mcqCard(x){
+ const picked=attempts.has(x.i)?attempts.get(x.i):records.get(x.id)?.pick||''
+ const {stem}=parseChoices(x.t)
+ return '<article class="qcard mcq-card" id="qcard-'+x.i+'"><div class="mcq-head"><div class="qmeta"><b>'+h(x.name)+' · Q'+x.n+'</b>'+badge(x)+'<span>'+h(unit(x.u))+'</span></div>'+saveBtn(x)+'</div>'+passageMarkup(x)+'<p class="mcq-stem">'+formatStem(stem)+'</p><div class="mcq-options">'+mcqChoices(x,picked,'bankanswer')+'</div><div class="mcq-feedback" role="status" aria-live="polite">'+(picked?answerExplanation(x,picked)+button('retrybank',ic('reset',15)+'Try again','textbtn','data-key="'+x.i+'"'):'<p class="hint">Choose A, B, C or D to reveal the answer and explanation.</p>')+'</div><div class="mcq-foot">'+(x.links.length?'<span>'+linkCount(x)+' earlier match'+(linkCount(x)===1?'':'es')+'</span>':'<span>'+h(unit(x.u))+'</span>')+button('question','Source, tags & matches','textbtn','data-key="'+x.i+'"')+'</div></article>'
+}
+function mcqChoices(x,pick,action){
+ const choices=parseChoices(x.t).choices,score=pick?evaluate(x.solution.keys,pick):null
+ return choices.map(({key,label})=>{
+  const mark=score?score.mark(key):'',chosen=key===pick
+  const extra='data-key="'+x.i+'" data-choice="'+key+'" '+(pick?'disabled':'')
+  const aria=pick?'aria-label="'+(chosen?'Your choice. ':'')+(mark==='right'?'Correct. ':mark==='wrong'?'Incorrect. ':'')+key.toUpperCase()+'. '+h(label)+'"':'aria-label="Choose '+key.toUpperCase()+'. '+h(label)+'"'
+  return button(action,'<b>'+key.toUpperCase()+'</b><span>'+h(label)+(chosen?'<small>Your choice</small>':'')+'</span><i aria-hidden="true">'+(mark==='right'?ic('check',18):mark==='wrong'&&chosen?ic('close',18):'')+'</i>','choice mcq-choice '+(mark||''),extra+aria)
+ }).join('')
+}
+function answerExplanation(x,pick){
+ const score=evaluate(x.solution.keys,pick),origin=x.solution.origin
+ const source={study:'2026 study answer · No verified official key',paper:'From the supplied solved paper',note:'Study note · Based on the supplied paper'}[origin]
+ return '<section class="solution '+score.result+'"><div class="verdict">'+ic(score.result==='neutral'?'info':score.result==='right'?'check':'close',19)+'<strong>'+h(score.headline)+'</strong></div><h3>Explanation</h3><p>'+h(x.solution.why)+'</p><small>'+source+' · PDF p. '+x.pg+'</small></section>'
+}
+function paperExam(rows){
+ const arr=q.filter(x=>x.p===filters.p).slice().sort((a,b)=>a.n-b.n),paper=filters.p?ps.get(filters.p):null
+ if(!paper)return '<div class="alert">Choose a paper sitting before starting practice.</div>'
+ const idx=Math.min(paperIndex,arr.length-1),x=arr[idx]
+ if(!x)return empty('No questions found','Clear the topic filters to return to the complete paper.')
+ const pick=attempts.has(x.i)?attempts.get(x.i):records.get(x.id)?.pick||''
+ const counts={answered:0,right:0,wrong:0,neutral:0}
+ for(const item of arr){const answer=attempts.has(item.i)?attempts.get(item.i):records.get(item.id)?.pick;if(answer){const result=evaluate(item.solution.keys,answer).result;counts.answered++;counts[result]++}}
+ const {stem}=parseChoices(x.t)
+ const passage=passageMarkup(x)
+ const nav=arr.map((item,i)=>{const choice=attempts.has(item.i)?attempts.get(item.i):records.get(item.id)?.pick||'',status=choice?evaluate(item.solution.keys,choice).result:''
+  return button('examnav',String(item.n),'exam-number '+(i===idx?'current ':'')+(status==='right'?'done ':status==='wrong'?'missed ':status==='neutral'?'unscored':''),'data-key="'+i+'" aria-label="Question '+item.n+(status?' · '+(status==='right'?'answered correctly':status==='wrong'?'answered incorrectly':'answered, unscored'):' · unanswered')+'" '+(i===idx?'aria-current="step"':''))
+ }).join('')
+ return '<div class="exam-tools">'+button('exitpaper',ic('book',16)+'Back to question bank','btn')+'<span>'+h(paper.name)+' · '+fmt(arr.length)+' questions</span></div><div class="exam-layout"><section class="exam-card"><div class="exam-meta"><span>Question '+fmt(x.n)+' of '+fmt(arr.length)+'</span><span>'+h(ps.get(x.p).filename)+' · PDF p. '+x.pg+'</span></div>'+passage+'<h2 class="exam-stem">'+formatStem(stem)+'</h2><div class="exam-options">'+mcqChoices(x,pick,'examanswer')+'</div><div class="exam-feedback" role="status" aria-live="polite">'+(pick?answerExplanation(x,pick):'<p class="hint">Choose A, B, C or D to see whether it is correct.</p>')+'</div><div class="exam-actions">'+button('examprev',ic('next',16)+'Previous','btn',idx===0?'disabled':'')+button('examretry',ic('reset',16)+'Try again','btn',pick?'':'disabled')+button('examnext','Next '+ic('next',16),'btn primary',idx>=arr.length-1?'disabled':'')+'</div></section><aside class="exam-nav"><h2>Questions</h2><p class="sub">'+fmt(counts.answered)+' of '+fmt(arr.length)+' answered</p><div class="exam-grid">'+nav+'</div><div class="exam-legend"><span><i class="active-key"></i>Current</span><span><i class="right-key"></i>Correct</span><span><i class="wrong-key"></i>Incorrect</span><span><i class="plain-key"></i>Unanswered</span></div><p class="sub">'+fmt(counts.right)+' correct · '+fmt(counts.wrong)+' incorrect'+(counts.neutral?' · '+fmt(counts.neutral)+' unscored':'')+'</p></aside></div>'
 }
 function linkCount(x){return x.links.filter(j=>cmode==='extra'?q[j].y<=2020:cmode==='base'?q[j].y>=2022&&q[j].y<compare:cmode==='combined'?q[j].y<compare:true).length}
 function badge(x){return '<span class="badge '+x.type+'">'+x.type+'</span>'}
@@ -450,7 +503,7 @@ function exportCSV(rows){
  const data=[['ID','Cycle year','Sitting','Number','Source PDF','Page','Passage','Question and choices','Unit','Periods','Authors','Works','Theory','Linguistics','Match topics','Classification','Earlier IDs','Shared topics by earlier ID','Test coverage ('+compare+' onwards)'],...rows.map(x=>[x.id,x.y,x.name,x.n,ps.get(x.p).filename,x.pg,x.context,x.t,unit(x.u),...[x.r,x.a,x.w,x.f,x.l,x.topics].map(v=>v.join(' | ')),x.type,x.links.map(i=>q[i].id).join(' | '),x.links.map(i=>q[i].id+' · '+(x.eq===q[i].eq?'Verbatim':x.topics.filter(k=>q[i].topics.includes(k)).join(', '))).join(' | '),x.y<compare||!x.live?'':coverage([x],q,compare).base.length?'Recent base':coverage([x],q,compare).extra.length?'Older only':'Unmatched'])]
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+data.map(r=>r.map(val).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));a.download='HumanitiesInCode-English-Paper-2-'+rows.length+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
 }
-function reset(){filters={};scope='live';onlySaved=false;page=1;cmode='';group='u';compare=2024}
+function reset(){filters={};scope='live';onlySaved=false;page=1;cmode='';group='u';compare=2024;paperPractice=false;paperIndex=0}
 function handle(e){
  const b=e.target.closest('[data-action]');if(!e.target.closest('#picker,.fbtn'))closePicker()
  if(!b)return
@@ -471,6 +524,22 @@ function handle(e){
  else if(a==='weight'||a==='priority'){filters[a==='weight'?group:focus]=k;setTab('bank');return}
  else if(['base','combined','extra'].includes(a)){const c=coverage(rows,q,compare);drill(a==='combined'?[...c.base,...c.extra]:c[a],{base:'Recent reference',combined:'Expanded reference',extra:'Older papers only'}[a]+' · Test '+(compare===2026?'2026':compare+'–26'),a);return}
  else if(a==='prev'||a==='next'){page+=a==='prev'?-1:1;window.scrollTo(0,0)}
+ else if(a==='startpaper'){paperPractice=true;paperIndex=0;draw();window.scrollTo(0,0);return}
+ else if(a==='exitpaper'){paperPractice=false;draw();window.scrollTo(0,0);return}
+ else if(a==='examnav'){paperIndex=+k;draw();window.scrollTo(0,0);return}
+ else if(a==='examprev'){paperIndex=Math.max(0,paperIndex-1);draw();window.scrollTo(0,0);return}
+ else if(a==='examnext'){paperIndex=Math.min(q.filter(x=>x.p===filters.p).length-1,paperIndex+1);draw();window.scrollTo(0,0);return}
+ else if(a==='examretry'){const row=q.filter(x=>x.p===filters.p).slice().sort((x,y)=>x.n-y.n)[paperIndex];if(row)attempts.set(row.i,'');draw();return}
+ else if(a==='retrybank'){attempts.set(+k,'');draw();return}
+ else if(a==='bankanswer'||a==='examanswer'){
+  const x=q[+k],pick=b.dataset.choice
+  if(!x||(records.has(x.id)&&(!attempts.has(x.i)||attempts.get(x.i))))return
+  attempts.set(x.i,pick)
+  records.set(x.id,{pick,time:Date.now()})
+  saveChange({op:'pick',id:x.id,value:pick,time:records.get(x.id).time})
+  draw()
+  return
+ }
  else if(a==='question'){question(+k);return}
  else if(a==='answer'){reveal(k);return}
  else if(a==='retry'){
@@ -527,6 +596,6 @@ async function run(){
  window.addEventListener('scroll',()=>tip.hidden=true,{passive:true})
  window.addEventListener('resize',()=>{closePicker();if(tab==='overview')paintTrend(selected())})
  detail.addEventListener('click',e=>{if(e.target===detail&&e.clientX<detail.getBoundingClientRect().left)detail.close()})
- document.addEventListener('change',e=>{if(e.target.id==='group')group=e.target.value;else if(e.target.id==='focus')focus=e.target.value;else if(e.target.id==='test')compare=+e.target.value;else if(e.target.id==='sort'){sort=e.target.value;page=1}else return;draw()})
+ document.addEventListener('change',e=>{if(e.target.id==='paper'){paperPractice=false;paperIndex=0;if(e.target.value){filters.p=e.target.value;scope=e.target.value==='2024a'?'archive':'live'}else{delete filters.p;scope='live'}page=1}else if(e.target.id==='group')group=e.target.value;else if(e.target.id==='focus')focus=e.target.value;else if(e.target.id==='test')compare=+e.target.value;else if(e.target.id==='sort'){sort=e.target.value;page=1}else return;draw()})
 }
 run().catch(err=>{main.innerHTML='<p class="alert">The question archive could not load. Refresh to retry.</p>';console.error(err)})
