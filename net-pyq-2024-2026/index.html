@@ -22,6 +22,13 @@
 .matching-instruction{font-size:var(--question-font);font-weight:600;margin:10px 0 16px}
 .font-field select{min-width:116px}
 @media(max-width:540px){.matching-table th,.matching-table td{padding:.45em .42em}.match-entry{gap:.32em}.match-entry .match-label{flex-basis:1.6em}.matching-table{line-height:1.35}.stem{font-size:var(--question-font)}.font-field{width:auto}.font-field select{min-width:0}}
+
+/* PDF explanations should wrap naturally at the available panel width. */
+.answer .explanation{white-space:normal;text-align:left;overflow-wrap:anywhere;line-height:1.65}
+.answer .explanation>strong{display:block;margin-bottom:.35em}
+.answer .explanation p{margin:0 0 .65em}
+.answer .explanation p:last-child{margin-bottom:0}
+.answer .explanation .explanation-item{padding-left:1.65em;text-indent:-1.65em;margin-bottom:.4em}
 </style></head><body>
 <header class="top"><div><div class="brand">Humanities<span>InCode</span></div><div class="sub">UGC NET English · Previous Year Practice Portal</div></div><div class="clock" id="clock"><span id="clocklabel">STUDY MODE</span><strong id="time">Untimed</strong></div></header>
 <div class="bar"><div class="field"><span>EXAM YEAR / CYCLE</span><div class="years" id="years"></div></div><label class="field">PAPER / SESSION<select id="session" aria-label="Exam session"></select></label><div class="field"><span>MODE</span><div class="mode"><button id="study">Study & practice</button><button id="mock">Timed mock</button><button id="review">Answer review</button></div></div><label class="field font-field">FONT SIZE<select id="fontSize" aria-label="Question and answer font size"><option value="12">Extra small (12)</option><option value="14">Small (14)</option><option value="16">Compact (16)</option><option value="18">Standard (18)</option><option value="20">Large (20)</option><option value="22">Extra large (22)</option></select></label><div class="spacer"></div><button id="reset">Reset session</button></div>
@@ -61,6 +68,26 @@ function applyFontSize(value,save=false){
 let savedFont=18;try{savedFont=localStorage.getItem('hic-net-pyq-font-size')||18}catch(e){}
 applyFontSize(savedFont);$('fontSize').onchange=e=>applyFontSize(e.target.value,true);
 
+
+function formatExplanation(text){
+ const lines=String(text??'').replace(/\r\n?/g,'\n').split('\n').map(x=>x.trim());
+ const markers=lines.map(x=>x.match(/^(?:([A-E])|([1-9]\d?))[.)](?:\s|$)/)).filter(Boolean);
+ const lettering=new Set(markers.filter(m=>m[1]).map(m=>m[1])).size>=2;
+ const numbering=new Set(markers.filter(m=>m[2]).map(m=>m[2])).size>=2;
+ let blocks=[],words=[],item=false;
+ const flush=()=>{if(words.length){blocks.push({text:words.join(' ').replace(/\s+/g,' ').trim(),item});words=[];item=false}};
+ for(const line of lines){
+  if(!line){flush();continue}
+  const bullet=/^[•●▪◦‣\uf0b7\uf06c\uf0a7](?:\s|$)/.test(line);
+  const labeled=(lettering&&/^[A-E][.)](?:\s|$)/.test(line))||(numbering&&/^[1-9]\d?[.)](?:\s|$)/.test(line));
+  const conclusion=/^(?:Hence|Thus|Therefore|So,?)\b.*(?:option|answer)\b/i.test(line)&&words.length>0;
+  if(bullet||labeled||conclusion){flush();item=bullet||labeled}
+  words.push(bullet?line.replace(/^[\uf0b7\uf06c\uf0a7]/,'•'):line)
+ }
+ flush();
+ return blocks.map(b=>'<p'+(b.item?' class="explanation-item"':'')+'>'+esc(b.text)+'</p>').join('');
+}
+
 function render(){const p=paper(),q=questions()[current],s=st(),chosen=s.responses[current],show=mode==='review'||(mode==='study'&&s.revealed[current])||(mode==='mock'&&s.submitted),counts=getStats();
 $('years').innerHTML=['2024','2025','2026'].map(y=>'<button class="'+(y===year?'active':'')+'" data-year="'+y+'">'+y+' <small>('+data.filter(x=>x.year===y).length+')</small></button>').join('');
 $('years').querySelectorAll('button').forEach(b=>b.onclick=()=>selectYear(b.dataset.year));
@@ -72,7 +99,7 @@ $('notice').textContent=p.year==='2026'?'2026 re-exam: scanned response sheet. A
 let html=q.context?'<div class="context"><div class="context-label">Passage / shared information</div>'+esc(q.context)+'</div>':'';
 html+=(q.matching?renderMatching(q.matching):'<div class="stem">'+formatStem(q.q)+'</div>')+'<div class="options" role="group" aria-label="Answer choices">';
 q.o.forEach((o,i)=>{let cls='option'+(chosen===i?' selected':'');if(show&&q.key.length){if(q.key.includes(i))cls+=' correct';else if(chosen===i)cls+=' wrong'}html+='<button type="button" class="'+cls+'" data-opt="'+i+'" aria-pressed="'+(chosen===i)+'" '+(mode==='mock'&&s.submitted?'disabled':'')+'><span class="letter">'+String.fromCharCode(65+i)+'</span><span class="opttext">'+esc(o.replace(/\s+/g,' '))+'</span>'+(show&&q.key.includes(i)?'<strong>✓</strong>':show&&q.key.length&&chosen===i?'<strong>✕</strong>':'')+'</button>'});html+='</div>';
-if(show){html+='<section class="answer '+(!q.key.length?'disputed':'')+'"><h3>'+(!q.key.length?'Answer: Review required / no reliable key':'Correct answer: '+esc(keyStr(q)))+'</h3><div class="explanation"><strong>Explanation</strong>\n'+esc(q.e)+'</div><div class="source">'+esc(q.source)+' · PDF page '+q.page+'</div></section>'}else if(mode==='study'){html+='<button class="answer-toggle" id="reveal">Show answer & explanation</button>'}else html+='<p class="small">Answers and explanations are available after submission.</p>';
+if(show){html+='<section class="answer '+(!q.key.length?'disputed':'')+'"><h3>'+(!q.key.length?'Answer: Review required / no reliable key':'Correct answer: '+esc(keyStr(q)))+'</h3><div class="explanation"><strong>Explanation</strong>'+formatExplanation(q.e)+'</div><div class="source">'+esc(q.source)+' · PDF page '+q.page+'</div></section>'}else if(mode==='study'){html+='<button class="answer-toggle" id="reveal">Show answer & explanation</button>'}else html+='<p class="small">Answers and explanations are available after submission.</p>';
 $('qbody').innerHTML=html;$('qbody').querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>choose(+b.dataset.opt));if($('reveal'))$('reveal').onclick=()=>{s.revealed[current]=true;persist();render()};
 $('prev').disabled=current===0;$('next').textContent=current===questions().length-1?'View result →':'Save & next →';$('flag').textContent=s.flags[current]?'✓ Marked for review':'Mark for review';$('clear').disabled=chosen===undefined||(mode==='mock'&&s.submitted);
 $('stats').innerHTML='<div class="stat"><strong>'+counts.ans+'</strong>Answered</div><div class="stat"><strong>'+(questions().length-counts.ans)+'</strong>Remaining</div><div class="stat"><strong>'+counts.flag+'</strong>Review</div>';
